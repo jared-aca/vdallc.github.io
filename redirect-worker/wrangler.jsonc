@@ -84,6 +84,14 @@
     {
       "pattern": "www.vdallc.com/va-secondary-service-connection.html*",
       "zone_name": "vdallc.com"
+    },
+    {
+      "pattern": "vdallc.com/index.html*",
+      "zone_name": "vdallc.com"
+    },
+    {
+      "pattern": "www.vdallc.com/index.html*",
+      "zone_name": "vdallc.com"
     }
   ]
 }

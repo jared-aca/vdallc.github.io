@@ -57,7 +57,7 @@ export function rewriteLegacyLink(
       url.port !== site.port
     )
       return value;
-    const target = legacyArticleRoutes[url.pathname];
+    const target = url.pathname === "/index.html" ? "/" : legacyArticleRoutes[url.pathname];
     if (!target) return value;
     url.protocol = site.protocol;
     url.host = site.host;

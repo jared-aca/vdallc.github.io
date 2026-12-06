@@ -7,7 +7,9 @@ export default {
     if (![origin.hostname, "www." + origin.hostname].includes(url.hostname))
       return new Response("Not found", { status: 404 });
     if (["GET", "HEAD"].includes(request.method)) {
-      const target = articleRedirect(request.url, config.siteUrl);
+      const target = url.pathname === "/index.html"
+        ? new URL("/" + url.search, config.siteUrl).href
+        : articleRedirect(request.url, config.siteUrl);
       if (target)
         return new Response(null, {
           status: 301,

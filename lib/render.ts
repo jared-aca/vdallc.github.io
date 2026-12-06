@@ -126,9 +126,19 @@ export function renderPage(
     // Regenerate article/service schema from the saved content so edits cannot leave stale structured data.
     $('script[type="application/ld+json"]').remove();
     if (content.type === "blog") {
+      // Prefer articles explicitly linked in the body, then others in the same topic.
+      const linked = new Set(
+        $(".service-content a[href]").map((_, node) => $(node).attr("href") || "").get(),
+      );
+      const score = (page: Content) =>
+        (linked.has(page.path) ? 4 : 0) + (page.category === content.category ? 2 : 0);
       const related = publicPages
         .filter((page) => page.type === "blog" && page.path !== content.path)
+        .sort((a, b) => score(b) - score(a))
         .slice(0, 3);
+      $(".service-content").first().prepend(
+        '<div class="vda-article-author">Published by VDA LLC · <a href="/about.html#jared-armistead">Meet Jared Armistead, VA-accredited claims agent</a></div>',
+      );
       $(".sidebar-related").html(
         related
           .map(
@@ -218,10 +228,24 @@ export function renderPage(
       ? { provider: { "@type": "Organization", name: "VDA LLC", url: origin } }
       : {}),
   };
-  const schemas =
+  const schemas: unknown[] =
     content.type === "blog"
       ? articleSchemas(content, originalSchemas, schema, origin)
       : [schema];
+  if (content.path === "/about.html") {
+    schemas.push({
+      "@context": "https://schema.org",
+      "@type": "Person",
+      "@id": new URL("/about.html#jared-armistead", origin).href,
+      name: "Jared Armistead",
+      jobTitle: "VA-accredited claims agent",
+      url: new URL("/about.html#jared-armistead", origin).href,
+      worksFor: { "@type": "Organization", name: "Veterans Disability Advocates LLC", url: origin },
+    });
+  }
+  // Public pages only; the script is disabled until a VDA-owned GA4 property is configured.
+  $('script[src$="/js/analytics.js"],script[src="js/analytics.js"]').remove();
+  $("body").append('<script defer src="/js/analytics.js"></script>');
   for (const value of schemas) {
     const json = JSON.stringify(value)
       .replace(/</g, "\\u003c")

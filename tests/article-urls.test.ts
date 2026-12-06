@@ -309,7 +309,7 @@ test("sitemap and archive contain canonical articles once, never old root aliase
   );
   assert.equal(archive(`.insights-grid-full a[href="${to}"]`).length, 1);
 });
-test("HTTP 301 handler redirects only the audited legacy routes directly and preserves query strings", async (t) => {
+test("HTTP 301 handler redirects audited legacy routes and the duplicate homepage directly and preserves query strings", async (t) => {
   for (const [old, destination] of Object.entries(legacyArticleRoutes)) {
     assert.equal(
       articleRedirect(`https://vdallc.com${old}?utm_source=old#detail`),
@@ -331,22 +331,29 @@ test("HTTP 301 handler redirects only the audited legacy routes directly and pre
       );
     }
   }
+  for (const host of ["vdallc.com", "www.vdallc.com"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await redirectWorker.fetch(new Request(`https://${host}/index.html?utm_source=old`, { method }));
+      assert.equal(response.status, 301);
+      assert.equal(response.headers.get("location"), "https://vdallc.com/?utm_source=old");
+    }
+  }
   let passed = 0;
   t.mock.method(globalThis, "fetch", async () => {
     passed++;
     return new Response("GitHub Pages origin");
   });
-  for (const path of ["/about.html", "/blog.html", to, "/unknown.html"]) {
+  for (const path of ["/about.html", "/blog.html", to, "/unknown.html", "/", "/index.html-extra"]) {
     assert.equal(articleRedirect("https://vdallc.com" + path), null);
     const response = await redirectWorker.fetch(
       new Request("https://vdallc.com" + path),
     );
     assert.equal(await response.text(), "GitHub Pages origin");
   }
-  assert.equal(passed, 4);
+  assert.equal(passed, 6);
 });
-test("edge route configuration covers exactly the audited aliases on apex and www, including query suffixes", () => {
-  const expected = Object.keys(legacyArticleRoutes).flatMap((path) =>
+test("edge route configuration covers exactly the audited aliases and duplicate homepage on apex and www, including query suffixes", () => {
+  const expected = [...Object.keys(legacyArticleRoutes), "/index.html"].flatMap((path) =>
     ["vdallc.com", "www.vdallc.com"].map((host) => host + path + "*"),
   );
   assert.deepEqual(
@@ -354,6 +361,7 @@ test("edge route configuration covers exactly the audited aliases on apex and ww
     expected.sort(),
   );
   assert.equal(rewriteLegacyLink(from, "/about.html"), to);
+  assert.equal(rewriteLegacyLink("/index.html?x=1#top", "/about.html"), "/?x=1#top");
   assert.equal(
     rewriteLegacyLink("https://other.example" + from, "/about.html"),
     "https://other.example" + from,
