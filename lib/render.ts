@@ -36,6 +36,19 @@ function postCard(post: Content) {
     : "";
   return `<a class="insight-card" href="${escapeHtml(contentIdentity(post).path)}">${post.image ? `<div class="insight-card-img"><img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.imageAlt)}" loading="lazy" decoding="async"></div>` : ""}<div class="insight-card-body"><div class="insight-meta"><span class="insight-tag">${escapeHtml(post.category)}</span><span class="insight-date">${escapeHtml(date)}${date ? " · " : ""}${readTime(post.body)} min read</span></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><span class="insight-card-link">Read Article →</span></div></a>`;
 }
+const accreditationUrl = "https://www.va.gov/ogc/apps/accreditation/accredpeopledetail.asp?ID=%7BF0AE06A6-AEEF-4DD9-99FD-75EC59F6EA35%7D&Type=Claim%20Agent";
+function editorialText(value: string, separator = ", ") {
+  if (!value.includes("\u2014")) return value;
+  // Standalone dash placeholders use a plain hyphen; prose gets punctuation.
+  if (value.trim() === "\u2014") return value.replace("\u2014", "-");
+  return value.replace(/[ \t]*\u2014[ \t]*/g, separator);
+}
+function editorialSchema(value: unknown): unknown {
+  if (typeof value === "string") return /^(?:https?:\/\/|\/)/.test(value) ? value : editorialText(value);
+  if (Array.isArray(value)) return value.map(editorialSchema);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, editorialSchema(item)]));
+  return value;
+}
 export function renderPage(
   content: Content,
   publicPages: Content[],
@@ -56,8 +69,8 @@ export function renderPage(
   // Use a content-versioned stylesheet so old browser/CDN caches cannot mix layouts.
   $('link[rel="stylesheet"]').each((_, node) => {
     const href = $(node).attr("href") || "";
-    if (/^(?:\.\.\/|\.\/|\/)*css\/styles\.css(?:[?#].*)?$/.test(href))
-      $(node).attr("href", "/css/vda-professional-c5c6f78df3.css");
+    if (/^(?:\.\.\/|\.\/|\/)*css\/(?:styles|vda-professional-[a-f0-9]+|vda-editorial-[a-f0-9]+)\.css(?:[?#].*)?$/.test(href))
+      $(node).attr("href", "/css/vda-editorial-bb69ace065.css");
   });
   const originalSchemas: Record<string, unknown>[] = [];
   if (seedMap.has(content.path))
@@ -246,6 +259,7 @@ export function renderPage(
       name: "Jared Armistead",
       jobTitle: "VA-accredited claims agent",
       url: new URL("/about.html#jared-armistead", origin).href,
+      sameAs: [accreditationUrl],
       worksFor: { "@type": "Organization", name: "Veterans Disability Advocates LLC", url: origin },
     });
   }
@@ -253,7 +267,7 @@ export function renderPage(
   $('script[src$="/js/analytics.js"],script[src="js/analytics.js"]').remove();
   $("body").append('<script defer src="/js/analytics.js"></script>');
   for (const value of schemas) {
-    const json = JSON.stringify(value)
+    const json = JSON.stringify(editorialSchema(value))
       .replace(/</g, "\\u003c")
       .replace(/>/g, "\\u003e")
       .replace(/&/g, "\\u0026");
@@ -262,6 +276,39 @@ export function renderPage(
   $("a[href]").each((_, node) => {
     const value = $(node).attr("href")!;
     $(node).attr("href", rewriteLegacyLink(value, content.path, origin));
+  });
+  // Normalize the generated public copy, including CMS-managed articles and navigation.
+  // Skip code and executable scripts, keeping calculator logic and CMS history intact.
+  $("*").not("script, style, code, pre").each((_, element) => {
+    if ($(element).parents("script, style, code, pre").length) return;
+    $(element).contents().each((__, node) => {
+      if (node.type === "text") {
+        const heading = /^(?:h[1-6]|title)$/.test(element.tagName);
+        node.data = editorialText(node.data, heading ? ": " : ", ");
+      }
+    });
+    for (const attribute of ["alt", "title", "aria-label", "placeholder"]) {
+      const value = $(element).attr(attribute);
+      if (value) $(element).attr(attribute, editorialText(value));
+    }
+  });
+  $('meta[name="description"], meta[property^="og:"], meta[name^="twitter:"]').each((_, node) => {
+    const name = $(node).attr("property") || $(node).attr("name") || "";
+    if (!/(?:description|title|alt)$/.test(name)) return;
+    const value = $(node).attr("content");
+    if (value) $(node).attr("content", editorialText(value, name.endsWith("title") ? ": " : ", "));
+  });
+  $('a[href]').each((_, node) => {
+    const href = $(node).attr("href") || "";
+    if (/^https:\/\/www\.va\.gov\/ogc\/apps\/accreditation\/index\.asp(?:[?#].*)?$/i.test(href)) {
+      $(node).attr("href", accreditationUrl);
+    }
+  });
+  if ($(".footer-meta").length && !$(".footer-meta .vda-accreditation-link").length) {
+    $(".footer-meta").append($("<a>").addClass("vda-accreditation-link").attr({href: accreditationUrl, target: "_blank", rel: "noopener noreferrer"}).text("Verify VA accreditation"));
+  }
+  $(".vda-article-author").each((_, node) => {
+    $(node).append(" · ").append($("<a>").attr({href: accreditationUrl, target: "_blank", rel: "noopener noreferrer"}).text("Verify VA accreditation"));
   });
   return $.html();
 }
