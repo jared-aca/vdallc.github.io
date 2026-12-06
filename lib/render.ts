@@ -53,6 +53,12 @@ export function renderPage(
         : "/services/va-disability-claims.html",
     )!;
   const $ = load(source.html);
+  // Use a content-versioned stylesheet so old browser/CDN caches cannot mix layouts.
+  $('link[rel="stylesheet"]').each((_, node) => {
+    const href = $(node).attr("href") || "";
+    if (/^(?:\.\.\/|\.\/|\/)*css\/styles\.css(?:[?#].*)?$/.test(href))
+      $(node).attr("href", "/css/vda-professional-c5c6f78df3.css");
+  });
   const originalSchemas: Record<string, unknown>[] = [];
   if (seedMap.has(content.path))
     $('script[type="application/ld+json"]').each((_, node) => {
