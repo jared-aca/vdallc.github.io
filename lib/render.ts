@@ -283,7 +283,7 @@ export function renderPage(
     if ($(element).parents("script, style, code, pre").length) return;
     $(element).contents().each((__, node) => {
       if (node.type === "text") {
-        const heading = /^(?:h[1-6]|title)$/.test(element.tagName);
+        const heading = $(element).is("h1, h2, h3, h4, h5, h6, title");
         node.data = editorialText(node.data, heading ? ": " : ", ");
       }
     });
